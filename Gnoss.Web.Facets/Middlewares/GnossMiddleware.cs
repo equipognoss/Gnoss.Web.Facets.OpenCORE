@@ -14,94 +14,94 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 
-namespace ServicioCargaFacetasMVC.Middlewares
+namespace ServicioCargaFacetasMVC.Middlewares;
+
+public class GnossMiddleware
 {
-    public class GnossMiddleware
+    private IWebHostEnvironment mEnv;
+    private readonly RequestDelegate _next;
+    private ConfigService mConfigService;
+    private ILogger mlogger;
+    private ILoggerFactory mLoggerFactory;
+
+    public GnossMiddleware(RequestDelegate next, IWebHostEnvironment env, ConfigService configService, ILogger<GnossMiddleware> logger, ILoggerFactory loggerFactory)
     {
-        private IWebHostEnvironment mEnv;
-        private readonly RequestDelegate _next;
-        private ConfigService mConfigService;
-        private ILogger mlogger;
-        private ILoggerFactory mLoggerFactory;
-        public GnossMiddleware(RequestDelegate next, IWebHostEnvironment env, ConfigService configService, ILogger<GnossMiddleware> logger, ILoggerFactory loggerFactory)
-        {
-            _next = next;
-            mEnv = env;
-            mConfigService = configService;
-            mlogger = logger;
-            mLoggerFactory = loggerFactory;
-        }
-
-        public async Task Invoke(HttpContext context, LoggingService loggingService, EntityContext entityContext, RedisCacheWrapper redisCacheWrapper)
-        {
-            entityContext.SetTrackingFalse();
-            Application_BeginRequest(entityContext, context, loggingService, redisCacheWrapper);
-            await _next(context);
-            Application_EndRequest(loggingService);
-        }
-
-        protected void Application_BeginRequest(EntityContext pEntityContext, HttpContext pHttpContextAccessor, LoggingService pLoggingService, RedisCacheWrapper pRedisCacheWrapper)
-        {
-            //ComprobarTrazaHabilitada(pEntityContext, pLoggingService, pRedisCacheWrapper, pHttpContextAccessor);
-            pLoggingService.AgregarEntrada("TiemposMVC_Application_BeginRequest");
-
-            pLoggingService.AgregarEntrada("TiemposMVC_Application_FinnRequest");
-        }
-
-        private void ComprobarTrazaHabilitada(EntityContext pEntityContext, LoggingService pLoggingService, RedisCacheWrapper pRedisCacheWrapper, HttpContext pHttpContext, IServicesUtilVirtuosoAndReplication pServicesUtilVirtuosoAndReplication, bool pForzarComprobacion = false)
-        {
-            if (pForzarComprobacion || LoggingService.HoraComprobacionCache == null || LoggingService.HoraComprobacionCache.AddSeconds(LoggingService.TiempoDuracionComprobacion) < DateTime.Now)
-            {
-                GnossCacheCL gnossCacheCL = new GnossCacheCL(pEntityContext, pLoggingService, pRedisCacheWrapper, mConfigService, pServicesUtilVirtuosoAndReplication, mLoggerFactory.CreateLogger<GnossCacheCL>(), mLoggerFactory);
-                bool? trazaHabilitada = gnossCacheCL.ObtenerDeCache($"traza_5.0.0_{pHttpContext.Request.Host}") as bool?;
-
-                if (trazaHabilitada.HasValue && trazaHabilitada.Value)
-                {
-                    LoggingService.TrazaHabilitada = true;
-                    //LoggingService.TiempoMinPeticion = (int)tiempoMin;
-                }
-                else
-                {
-                    LoggingService.TrazaHabilitada = false;
-                }
-
-                LoggingService.HoraComprobacionCache = DateTime.Now;
-            }
-        }
-
-        protected void Application_EndRequest(LoggingService pLoggingService)
-        {
-            try
-            {
-
-                pLoggingService.AgregarEntrada("TiemposMVC_Application_EndRequest");
-
-                pLoggingService.GuardarTraza(ObtenerRutaTraza());
-            }
-            catch (Exception) { }
-        }
-
-        protected string ObtenerRutaTraza()
-        {
-            string ruta = Path.Combine(mEnv.ContentRootPath, "trazas");
-
-            if (!Directory.Exists(ruta))
-            {
-                Directory.CreateDirectory(ruta);
-            }
-
-            ruta = Path.Combine(ruta, $"traza_{DateTime.Now.ToString("yyyy-MM-dd")}.txt");
-
-            return ruta;
-        }
-
+        _next = next;
+        mEnv = env;
+        mConfigService = configService;
+        mlogger = logger;
+        mLoggerFactory = loggerFactory;
     }
 
-    public static class MiddlewareExtensions
+    public async Task Invoke(HttpContext context, LoggingService loggingService, EntityContext entityContext, RedisCacheWrapper redisCacheWrapper)
     {
-        public static IApplicationBuilder UseGnossMiddleware(this IApplicationBuilder app)
+        entityContext.SetTrackingFalse();
+        Application_BeginRequest(entityContext, context, loggingService, redisCacheWrapper);
+        await _next(context);
+        Application_EndRequest(loggingService);
+    }
+
+    protected void Application_BeginRequest(EntityContext pEntityContext, HttpContext pHttpContextAccessor, LoggingService pLoggingService, RedisCacheWrapper pRedisCacheWrapper)
+    {
+        //ComprobarTrazaHabilitada(pEntityContext, pLoggingService, pRedisCacheWrapper, pHttpContextAccessor);
+        pLoggingService.AgregarEntrada("TiemposMVC_Application_BeginRequest");
+
+        pLoggingService.AgregarEntrada("TiemposMVC_Application_FinnRequest");
+    }
+
+    private void ComprobarTrazaHabilitada(EntityContext pEntityContext, LoggingService pLoggingService, RedisCacheWrapper pRedisCacheWrapper, HttpContext pHttpContext, IServicesUtilVirtuosoAndReplication pServicesUtilVirtuosoAndReplication, bool pForzarComprobacion = false)
+    {
+        if (pForzarComprobacion || LoggingService.HoraComprobacionCache == null || LoggingService.HoraComprobacionCache.AddSeconds(LoggingService.TiempoDuracionComprobacion) < DateTime.Now)
         {
-            return app.UseMiddleware<GnossMiddleware>();
+            GnossCacheCL gnossCacheCL = new GnossCacheCL(pEntityContext, pLoggingService, pRedisCacheWrapper, mConfigService, pServicesUtilVirtuosoAndReplication, mLoggerFactory.CreateLogger<GnossCacheCL>(), mLoggerFactory);
+            bool? trazaHabilitada = gnossCacheCL.ObtenerDeCache($"traza_5.0.0_{pHttpContext.Request.Host}") as bool?;
+
+            if (trazaHabilitada.HasValue && trazaHabilitada.Value)
+            {
+                LoggingService.TrazaHabilitada = true;
+                //LoggingService.TiempoMinPeticion = (int)tiempoMin;
+            }
+            else
+            {
+                LoggingService.TrazaHabilitada = false;
+            }
+
+            LoggingService.HoraComprobacionCache = DateTime.Now;
         }
+    }
+
+    protected void Application_EndRequest(LoggingService pLoggingService)
+    {
+        try
+        {
+
+            pLoggingService.AgregarEntrada("TiemposMVC_Application_EndRequest");
+
+            pLoggingService.GuardarTraza(ObtenerRutaTraza());
+        }
+        catch (Exception) { }
+    }
+
+    protected string ObtenerRutaTraza()
+    {
+        string ruta = Path.Combine(mEnv.ContentRootPath, "trazas");
+
+        if (!Directory.Exists(ruta))
+        {
+            Directory.CreateDirectory(ruta);
+        }
+
+        ruta = Path.Combine(ruta, $"traza_{DateTime.Now.ToString("yyyy-MM-dd")}.txt");
+
+        return ruta;
+    }
+
+}
+
+public static class MiddlewareExtensions
+{
+    public static IApplicationBuilder UseGnossMiddleware(this IApplicationBuilder app)
+    {
+        return app.UseMiddleware<GnossMiddleware>();
     }
 }
